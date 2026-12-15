@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://2mtrucking.com/sitemap.xml

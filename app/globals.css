@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+/* Design tokens → Tailwind utilities (bg-navy-900, text-brand, font-head …) */
+@theme {
+  --color-navy-950: #071122;
+  --color-navy-900: #0a1730;
+  --color-navy-800: #0f2244;
+  --color-navy-700: #183363;
+  --color-sky: #8fb0e0;
+  --color-brand: #2350e6;
+  --color-brand-600: #1b40c2;
+  --color-brand-50: #eef2ff;
+  --color-accent: #e2412a;
+  --color-accent-600: #c4321d;
+  --color-ok: #1f9d55;
+  --color-ink: #0e1726;
+  --color-body: #3b4558;
+  --color-muted: #6b7589;
+  --color-line: #e2e7ef;
+  --color-soft: #f4f6fa;
+
+  --font-head: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-sans: "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --shadow-card: 0 10px 30px -10px rgb(10 23 48 / 0.25);
+  --animate-spin-fast: spin 0.7s linear infinite;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 88px;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-white font-sans text-[1.0625rem] leading-relaxed text-body antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-head font-bold leading-[1.08] text-ink;
+  }
+  :focus-visible {
+    @apply rounded outline-3 outline-offset-3 outline-brand;
+  }
+  ::selection {
+    @apply bg-accent text-white;
+  }
+}
+
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8;
+  }
+  .section-y {
+    @apply py-16 md:py-24 lg:py-28;
+  }
+  .h-display {
+    @apply text-[clamp(2.4rem,6.2vw,4.6rem)] font-extrabold uppercase;
+  }
+  .h-section {
+    @apply text-[clamp(1.9rem,4vw,3rem)] uppercase;
+  }
+  .eyebrow {
+    @apply mb-3 inline-flex items-center gap-2.5 font-head text-[0.95rem] font-bold tracking-[0.14em] text-accent uppercase;
+  }
+  .eyebrow::before {
+    content: "";
+    @apply h-[3px] w-7 rounded bg-current;
+  }
+
+  /* Buttons */
+  .btn {
+    @apply inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-2.5 rounded-lg border-2 px-6 py-3 font-head text-lg font-bold tracking-[0.06em] whitespace-nowrap uppercase transition duration-200 hover:-translate-y-px active:translate-y-0 disabled:cursor-progress disabled:opacity-65 disabled:hover:translate-y-0;
+  }
+  .btn-accent {
+    @apply border-accent bg-accent text-white hover:border-accent-600 hover:bg-accent-600 hover:shadow-[0_8px_20px_-8px_rgb(226_65_42/0.6)];
+  }
+  .btn-brand {
+    @apply border-brand bg-brand text-white hover:border-brand-600 hover:bg-brand-600 hover:shadow-[0_8px_20px_-8px_rgb(35_80_230/0.6)];
+  }
+  .btn-ghost {
+    @apply border-white/55 bg-transparent text-white hover:border-white hover:bg-white hover:text-ink;
+  }
+  .btn-outline {
+    @apply border-line bg-transparent text-ink hover:border-ink hover:bg-ink hover:text-white;
+  }
+
+  /* Form controls */
+  .control {
+    @apply min-h-[52px] w-full appearance-none rounded-[10px] border-[1.5px] border-[#d4dae5] bg-white px-3.5 py-3 text-base text-ink transition placeholder:text-muted/70 hover:border-[#b4bdcc] focus:border-brand focus:shadow-[0_0_0_4px_rgb(35_80_230/0.15)] focus:outline-none aria-invalid:border-accent;
+  }
+  select.control {
+    @apply bg-[length:18px] bg-[right_14px_center] bg-no-repeat pr-10;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7589' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
