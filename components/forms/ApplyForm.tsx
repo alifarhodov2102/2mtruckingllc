@@ -9,6 +9,7 @@ import { Check, LoaderCircle, Phone } from "lucide-react";
 
 import { EXPERIENCE, ROLES, applySchema, applyToFields, sendForm, type ApplyData, type ApplyInput } from "@/lib/forms";
 import { site } from "@/lib/site";
+import { phoneInputProps } from "@/lib/phone";
 
 const roleText: Record<(typeof ROLES)[number], { title: string; hint: string }> = {
   "Company Driver": { title: "Company driver", hint: "Drive our truck" },
@@ -29,6 +30,8 @@ export function ApplyForm({ tone = "light", readUrl = false }: { tone?: "light" 
     resolver: zodResolver(applySchema),
     defaultValues: { name: "", phone: "", experience: "", website: "" },
   });
+
+  const phoneReg = register("phone");
 
   // /apply/?type=company | owner preselects the role
   useEffect(() => {
@@ -111,8 +114,9 @@ export function ApplyForm({ tone = "light", readUrl = false }: { tone?: "light" 
             </div>
             <div>
               <label htmlFor={`${tone}-phone`} className={label}>Phone</label>
-              <input id={`${tone}-phone`} type="tel" inputMode="tel" autoComplete="tel" placeholder="(555) 123-4567" aria-invalid={!!errors.phone}
-                className={clsx(dark ? "field-dark" : "field", !dark && (errors.phone ? "border-bad" : "border-line"))} {...register("phone")} />
+              <input id={`${tone}-phone`} aria-invalid={!!errors.phone}
+                className={clsx(dark ? "field-dark" : "field", !dark && (errors.phone ? "border-bad" : "border-line"))}
+                {...phoneReg} {...phoneInputProps(phoneReg.onChange)} />
               {errors.phone && <span className={err}>{errors.phone.message}</span>}
             </div>
           </div>

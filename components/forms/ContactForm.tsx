@@ -8,6 +8,7 @@ import { Check, LoaderCircle } from "lucide-react";
 
 import { contactSchema, contactToFields, sendForm, type ContactData, type ContactInput } from "@/lib/forms";
 import { site } from "@/lib/site";
+import { phoneInputProps } from "@/lib/phone";
 
 export function ContactForm() {
   const startedAt = useRef(Date.now());
@@ -17,6 +18,8 @@ export function ContactForm() {
     resolver: zodResolver(contactSchema),
     defaultValues: { name: "", email: "", phone: "", message: "", website: "" },
   });
+
+  const phoneReg = register("phone");
 
   const onSubmit = async (d: ContactData) => {
     setFailed(null);
@@ -55,7 +58,7 @@ export function ContactForm() {
       </div>
       <div className="sm:col-span-2">
         <label htmlFor="c-phone" className={label}>Phone <span className="font-normal text-steel">(optional)</span></label>
-        <input id="c-phone" type="tel" inputMode="tel" autoComplete="tel" className={input(!!errors.phone)} aria-invalid={!!errors.phone} {...register("phone")} />
+        <input id="c-phone" className={input(!!errors.phone)} aria-invalid={!!errors.phone} {...phoneReg} {...phoneInputProps(phoneReg.onChange)} />
         {errors.phone && <span className={err}>{errors.phone.message}</span>}
       </div>
       <div className="sm:col-span-2">

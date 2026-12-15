@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { site } from "./site";
+import { formatPhone, phoneDigits } from "./phone";
 
 export const ROLES = ["Company Driver", "Owner Operator"] as const;
 export type Role = (typeof ROLES)[number];
@@ -8,7 +9,8 @@ export const EXPERIENCE = ["New / under 1 yr", "1–2 yrs", "3–5 yrs", "5+ yrs
 const phone = z
   .string()
   .trim()
-  .refine((v) => v.replace(/\D/g, "").length >= 10 && /^[+()\-.\s\d]+$/.test(v), "Enter a 10-digit phone number.");
+  .refine((v) => phoneDigits(v).length === 10, "Enter a 10-digit US phone number.")
+  .transform(formatPhone);
 
 /* ---------- Driver application: role, name, phone (+ optional experience) ---------- */
 export const applySchema = z.object({
