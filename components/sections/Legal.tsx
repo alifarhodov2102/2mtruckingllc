@@ -1,18 +1,16 @@
 import type { ReactNode } from "react";
 import { site } from "@/lib/site";
-import { PageHero } from "./Sections";
+import { PageHead } from "./blocks";
 
 export function LegalPage({ title, text, updated, children }: { title: string; text: string; updated: string; children: ReactNode }) {
   return (
     <>
-      <PageHero title={title} crumb={title} image="/img/fleet.jpg" text={text} />
-      <section className="section-y">
-        <div className="container-x">
-          <article className="max-w-[820px] [&_h2]:mt-10 [&_h2]:mb-3 [&_h2]:text-[clamp(1.4rem,2.4vw,1.8rem)] [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:text-xl [&_li]:mb-1.5 [&_p]:mb-4 [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_a]:text-brand">
-            <p className="text-[0.95rem] text-muted">Last updated: {updated}</p>
-            {children}
-          </article>
-        </div>
+      <PageHead title={title} text={text} />
+      <section className="py-16 md:py-20">
+        <article className="wrap max-w-[760px] text-steel [&_a]:text-night [&_a]:underline [&_h2]:[font-variation-settings:'wdth'_118] [&_h2]:mt-12 [&_h2]:mb-3 [&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:text-night [&_h3]:mt-6 [&_h3]:mb-2 [&_h3]:font-bold [&_h3]:text-night [&_li]:mb-1.5 [&_p]:mb-4 [&_strong]:text-night [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6">
+          <p className="text-[15px]">Last updated {updated}</p>
+          {children}
+        </article>
       </section>
     </>
   );
@@ -32,5 +30,5 @@ export function LegalContact() {
 }
 
 export function Note({ children }: { children: ReactNode }) {
-  return <p className="rounded-r-[10px] border-l-4 border-accent bg-soft px-4.5 py-4">{children}</p>;
+  return <p className="rounded-2xl bg-frost px-5 py-4 text-night">{children}</p>;
 }

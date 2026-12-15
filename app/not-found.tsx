@@ -1,17 +1,18 @@
-import { ButtonLink } from "@/components/ui/primitives";
+import Link from "next/link";
 
 export default function NotFound() {
   return (
-    <section className="section-y grid min-h-[60vh] place-items-center text-center">
-      <div className="container-x">
-        <div className="font-head text-[clamp(6rem,20vw,12rem)] leading-none font-extrabold text-accent">404</div>
-        <h1 className="mb-3 text-[clamp(1.8rem,4vw,2.6rem)] uppercase">Wrong exit, driver</h1>
-        <p className="mb-6">The page you’re looking for doesn’t exist or was moved.</p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <ButtonLink href="/">Back to Home</ButtonLink>
-          <ButtonLink href="/contact/" variant="outline">Contact Us</ButtonLink>
+    <section className="bg-night text-white">
+      <div className="wrap grid min-h-[70vh] content-center py-20">
+        <p className="display text-[clamp(90px,22vw,220px)] leading-none text-ice">404</p>
+        <h1 className="display mt-4 text-[clamp(30px,4vw,48px)]">Wrong exit</h1>
+        <p className="mt-3 max-w-md text-white/70">This page doesn’t exist or was moved.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href="/" className="btn btn-ice">Go home</Link>
+          <Link href="/apply/" className="btn btn-line-light">Apply to drive</Link>
         </div>
       </div>
+      <div className="lane text-white/15" aria-hidden />
     </section>
   );
 }

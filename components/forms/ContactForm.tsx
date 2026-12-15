@@ -1,63 +1,83 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import clsx from "clsx";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import { Check, LoaderCircle } from "lucide-react";
 
-import { contactSchema, contactToFields, options, sendForm, type ContactData, type ContactInput } from "@/lib/forms";
-import { FormAlert, Honeypot, SelectField, SubmitButton, SuccessCard, TextArea, TextField, sendErrorMessage } from "./fields";
+import { contactSchema, contactToFields, sendForm, type ContactData, type ContactInput } from "@/lib/forms";
+import { site } from "@/lib/site";
 
 export function ContactForm() {
   const startedAt = useRef(Date.now());
-  const [sendError, setSendError] = useState<unknown>(null);
   const [done, setDone] = useState(false);
-
-  const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<ContactInput, unknown, ContactData>({
+  const [failed, setFailed] = useState<"config" | "send" | null>(null);
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ContactInput, unknown, ContactData>({
     resolver: zodResolver(contactSchema),
-    mode: "onTouched",
-    defaultValues: { topic: "", phone: "", company: "", website: "" },
+    defaultValues: { name: "", email: "", phone: "", message: "", website: "" },
   });
-  const quote = watch("topic") === "A freight quote";
 
-  const onSubmit = async (data: ContactData) => {
-    setSendError(null);
+  const onSubmit = async (d: ContactData) => {
+    setFailed(null);
     try {
-      await sendForm({ form: "contact", fields: contactToFields(data), website: data.website, startedAt: startedAt.current });
+      await sendForm({ form: "contact", fields: contactToFields(d), website: d.website, startedAt: startedAt.current });
       setDone(true);
-    } catch (err) {
-      setSendError(err);
+    } catch (e) {
+      setFailed(e instanceof Error && e.message === "not-configured" ? "config" : "send");
     }
   };
 
+  if (done)
+    return (
+      <div className="py-10 text-center" role="status">
+        <span className="mx-auto mb-5 grid size-16 place-items-center rounded-full bg-night text-white"><Check className="size-8" strokeWidth={3} aria-hidden /></span>
+        <p className="display text-3xl">Message sent</p>
+        <p className="mt-3 text-steel">We’ll get back to you shortly. For anything urgent, call {site.phoneShort}.</p>
+      </div>
+    );
+
+  const input = (bad: boolean) => clsx("field", bad ? "border-bad" : "border-line");
+  const label = "mb-2 block text-[15px] font-semibold";
+  const err = "mt-2 block text-[15px] font-medium text-bad";
+
   return (
-    <div className="h-full rounded-[22px] border border-line bg-white p-5 shadow-sm sm:p-8 md:p-11">
-      {done ? (
-        <SuccessCard title="Message sent!" text="Thank you. Our team will get back to you shortly." />
-      ) : (
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="relative">
-          <h2 className="mb-1.5 text-[clamp(1.6rem,3vw,2.2rem)] uppercase">Send us a message</h2>
-          <p className="mb-6 text-muted">Need a quote or have a question? Our team will get back to you shortly.</p>
-          <div className="grid gap-4.5 sm:grid-cols-2">
-            <SelectField name="topic" label="I need" required span options={options.topic} reg={register("topic")} error={errors.topic} />
-            <TextField name="name" label="Your name" required autoComplete="name" reg={register("name")} error={errors.name} />
-            <TextField name="company" label="Company" autoComplete="organization" reg={register("company")} error={errors.company} />
-            <TextField name="email" label="Email" required type="email" autoComplete="email" reg={register("email")} error={errors.email} />
-            <TextField name="phone" label="Phone" type="tel" inputMode="tel" autoComplete="tel" reg={register("phone")} error={errors.phone} />
-            {quote && (
-              <>
-                <TextField name="pickup" label="Pickup (city, state)" placeholder="Dayton, OH" reg={register("pickup")} />
-                <TextField name="delivery" label="Delivery (city, state)" placeholder="Atlanta, GA" reg={register("delivery")} />
-              </>
-            )}
-            <TextArea name="message" label="Message" required maxLength={1500} placeholder="Freight type, weight, dates, questions…" reg={register("message")} error={errors.message} />
-          </div>
-          <Honeypot reg={register("website")} />
-          <div className="mt-6">
-            <SubmitButton pending={isSubmitting}>Send Message</SubmitButton>
-            {sendError != null && <FormAlert kind="error">{sendErrorMessage(sendError)}</FormAlert>}
-          </div>
-        </form>
-      )}
-    </div>
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="relative grid gap-5 sm:grid-cols-2">
+      <div>
+        <label htmlFor="c-name" className={label}>Name</label>
+        <input id="c-name" autoComplete="name" className={input(!!errors.name)} aria-invalid={!!errors.name} {...register("name")} />
+        {errors.name && <span className={err}>{errors.name.message}</span>}
+      </div>
+      <div>
+        <label htmlFor="c-email" className={label}>Email</label>
+        <input id="c-email" type="email" autoComplete="email" className={input(!!errors.email)} aria-invalid={!!errors.email} {...register("email")} />
+        {errors.email && <span className={err}>{errors.email.message}</span>}
+      </div>
+      <div className="sm:col-span-2">
+        <label htmlFor="c-phone" className={label}>Phone <span className="font-normal text-steel">(optional)</span></label>
+        <input id="c-phone" type="tel" inputMode="tel" autoComplete="tel" className={input(!!errors.phone)} aria-invalid={!!errors.phone} {...register("phone")} />
+        {errors.phone && <span className={err}>{errors.phone.message}</span>}
+      </div>
+      <div className="sm:col-span-2">
+        <label htmlFor="c-msg" className={label}>What do you need moved?</label>
+        <textarea id="c-msg" rows={5} placeholder="Pickup and delivery cities, dates, freight type, weight…" className={clsx(input(!!errors.message), "min-h-[140px] py-3.5")} aria-invalid={!!errors.message} {...register("message")} />
+        {errors.message && <span className={err}>{errors.message.message}</span>}
+      </div>
+      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <input type="text" tabIndex={-1} autoComplete="off" {...register("website")} />
+      </div>
+      <div className="sm:col-span-2">
+        <button type="submit" disabled={isSubmitting} className="btn btn-night w-full sm:w-auto">
+          {isSubmitting && <LoaderCircle className="size-5 animate-spin" aria-hidden />}
+          {isSubmitting ? "Sending…" : "Send message"}
+        </button>
+        {failed && (
+          <p role="alert" className="mt-3 rounded-xl bg-bad/10 px-4 py-3 text-[15px] font-medium text-bad">
+            {failed === "config" ? "The contact form isn’t connected yet." : "The message didn’t go through. Try again."} Or call{" "}
+            <a href={`tel:${site.phoneTel}`} className="underline">{site.phoneShort}</a>.
+          </p>
+        )}
+      </div>
+    </form>
   );
 }

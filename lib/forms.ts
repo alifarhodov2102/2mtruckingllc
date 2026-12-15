@@ -1,141 +1,59 @@
 import { z } from "zod";
 import { site } from "./site";
 
-/* ------------------------------------------------------------------ helpers */
-const required = (msg = "This field is required.") => z.string().trim().min(1, msg);
+export const ROLES = ["Company Driver", "Owner Operator"] as const;
+export type Role = (typeof ROLES)[number];
+export const EXPERIENCE = ["New / under 1 yr", "1–2 yrs", "3–5 yrs", "5+ yrs"] as const;
+
 const phone = z
   .string()
   .trim()
-  .refine((v) => /^[+()\-.\s\d]{7,20}$/.test(v) && v.replace(/\D/g, "").length >= 10, "Please enter a valid phone number.");
-const optionalPhone = z.union([z.literal(""), phone]);
-const optionalEmail = z.union([z.literal(""), z.email("Please enter a valid email.")]);
-// RHF gives checkbox groups as string[] — or `false` / a single string when nothing / one is ticked
-const picks = z.preprocess(
-  (v) => (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []),
-  z.array(z.string()),
-);
+  .refine((v) => v.replace(/\D/g, "").length >= 10 && /^[+()\-.\s\d]+$/.test(v), "Enter a 10-digit phone number.");
 
-/* ------------------------------------------------------------------ driver application */
-export const POSITIONS = ["Company Driver", "Owner Operator"] as const;
+/* ---------- Driver application: role, name, phone (+ optional experience) ---------- */
+export const applySchema = z.object({
+  role: z.enum(ROLES, { error: "Choose company driver or owner operator." }),
+  name: z.string().trim().min(2, "Enter your name."),
+  phone,
+  experience: z.string().optional(),
+  website: z.string().optional(), // honeypot
+});
+export type ApplyInput = z.input<typeof applySchema>;
+export type ApplyData = z.output<typeof applySchema>;
 
-export const options = {
-  contactMethod: ["Call", "Text", "WhatsApp", "Telegram"],
-  cdlClass: ["Class A", "Class B", "CDL permit / in school"],
-  experience: ["Less than 6 months", "6–12 months", "1–2 years", "2–5 years", "5+ years"],
-  violations: ["None", "1", "2 or more"],
-  start: ["Immediately", "Within 2 weeks", "Within a month", "Just exploring"],
-  endorsements: ["Hazmat (H)", "Tanker (N)", "Doubles/Triples (T)", "TWIC card", "None"],
-  equipment: ["Dry van", "Reefer", "Flatbed", "Tanker", "Power only"],
-  route: ["OTR", "Regional", "Local"],
-  trucksCount: ["1", "2–5", "6+"],
-  trailer: ["Own dry van", "Own reefer", "Own flatbed", "Need a trailer / power only"],
-  authority: ["No — want to lease on with 2M", "Yes — I have my own MC"],
-  topic: ["A freight quote", "Broker / partnership", "Driver question", "Other"],
-} as const;
-
-export const driverSchema = z
-  .object({
-    position: z.enum(POSITIONS, { error: "Please choose a position." }),
-    fullName: z.string().trim().min(2, "Please enter your full name."),
-    phone,
-    email: optionalEmail,
-    location: required(),
-    contactMethod: picks,
-    cdlClass: required("Please select an option."),
-    experience: required("Please select an option."),
-    violations: required("Please select an option."),
-    start: required("Please select an option."),
-    endorsements: picks,
-    equipment: picks,
-    route: picks,
-    truck: z.string().trim().optional(),
-    trucksCount: z.string().optional(),
-    trailer: z.string().optional(),
-    authority: z.string().optional(),
-    notes: z.string().trim().max(1000).optional(),
-    consent: z.literal(true, { error: "Please agree so we can contact you." }),
-    website: z.string().optional(), // honeypot
-  })
-  .superRefine((d, ctx) => {
-    if (d.position !== "Owner Operator") return;
-    const need = (key: "truck" | "trucksCount" | "trailer" | "authority", msg: string) => {
-      if (!d[key]?.trim()) ctx.addIssue({ code: "custom", path: [key], message: msg });
-    };
-    need("truck", "Please enter your truck.");
-    need("trucksCount", "Please select an option.");
-    need("trailer", "Please select an option.");
-    need("authority", "Please select an option.");
-  });
-
-export type DriverInput = z.input<typeof driverSchema>;
-export type DriverData = z.output<typeof driverSchema>;
-
-export function driverToFields(d: DriverData): [string, string][] {
-  const owner = d.position === "Owner Operator";
-  const rows: [string, string | string[] | undefined][] = [
-    ["Position", d.position],
-    ["Full name", d.fullName],
+// Labels must stay "Full name" / "Phone": the Worker checks them.
+export const applyToFields = (d: ApplyData): [string, string][] =>
+  clean([
+    ["Position", d.role],
+    ["Full name", d.name],
     ["Phone", d.phone],
-    ["Email", d.email],
-    ["City, State", d.location],
-    ["Best way to reach you", d.contactMethod],
-    ["CDL class", d.cdlClass],
-    ["Driving experience", d.experience],
-    ["Accidents / violations (last 3 years)", d.violations],
-    ["When can you start?", d.start],
-    ["Endorsements", d.endorsements],
-    ["Equipment experience", d.equipment],
-    ["Preferred route", d.route],
-    ...(owner
-      ? ([
-          ["Truck", d.truck],
-          ["How many trucks?", d.trucksCount],
-          ["Trailer", d.trailer],
-          ["Operating authority", d.authority],
-        ] as [string, string | undefined][])
-      : []),
-    ["Notes", d.notes],
-  ];
-  return clean(rows);
-}
+    ["Experience", d.experience],
+  ]);
 
-/* ------------------------------------------------------------------ contact */
+/* ---------- Contact (shippers / brokers) ---------- */
 export const contactSchema = z.object({
-  topic: required("Please select an option."),
-  name: z.string().trim().min(2, "Please enter your name."),
-  company: z.string().trim().optional(),
-  email: z.email("Please enter a valid email."),
-  phone: optionalPhone,
-  pickup: z.string().trim().optional(),
-  delivery: z.string().trim().optional(),
-  message: z.string().trim().min(5, "Please write a short message.").max(1500),
+  name: z.string().trim().min(2, "Enter your name."),
+  email: z.email("Enter a valid email."),
+  phone: z.union([z.literal(""), phone]),
+  message: z.string().trim().min(5, "Tell us a little about the load.").max(1500),
   website: z.string().optional(),
 });
-
 export type ContactInput = z.input<typeof contactSchema>;
 export type ContactData = z.output<typeof contactSchema>;
 
-export function contactToFields(d: ContactData): [string, string][] {
-  const quote = d.topic === "A freight quote";
-  return clean([
-    ["I need", d.topic],
+// Labels must stay "Your name" / "Email": the Worker checks them.
+export const contactToFields = (d: ContactData): [string, string][] =>
+  clean([
     ["Your name", d.name],
-    ["Company", d.company],
     ["Email", d.email],
     ["Phone", d.phone],
-    ...(quote ? ([["Pickup", d.pickup], ["Delivery", d.delivery]] as [string, string | undefined][]) : []),
     ["Message", d.message],
   ]);
-}
 
-/* ------------------------------------------------------------------ submit */
-function clean(rows: [string, string | string[] | undefined][]): [string, string][] {
-  return rows
-    .map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : (v ?? "").trim()] as [string, string])
-    .filter(([, v]) => v.length > 0);
+/* ---------- send ---------- */
+function clean(rows: [string, string | undefined][]): [string, string][] {
+  return rows.map(([k, v]) => [k, (v ?? "").trim()] as [string, string]).filter(([, v]) => v);
 }
-
-export class FormError extends Error {}
 
 export async function sendForm(opts: {
   form: "driver_application" | "contact";
@@ -143,7 +61,10 @@ export async function sendForm(opts: {
   website?: string;
   startedAt: number;
 }) {
-  if (!site.formEndpoint) throw new FormError("not-configured");
+  if (!site.formEndpoint) throw new Error("not-configured");
+  // The Worker ignores forms sent faster than 2.5 s (bots). Autofill can be that fast, so wait it out.
+  const wait = 2600 - (Date.now() - opts.startedAt);
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15_000);
   try {
@@ -160,7 +81,7 @@ export async function sendForm(opts: {
       signal: ctrl.signal,
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-    if (!res.ok || data.ok === false) throw new FormError(data.error ?? "failed");
+    if (!res.ok || data.ok === false) throw new Error(data.error ?? "failed");
   } finally {
     clearTimeout(timer);
   }

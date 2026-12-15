@@ -10,7 +10,7 @@ export default function PrivacyPage() {
       <h2>1. What We Collect</h2>
       <ul>
         <li>Name, email address, and phone number — when you contact us through our form</li>
-        <li>Driver application details you choose to provide (contact info, location, CDL class, experience, endorsements and, for owner operators, truck details)</li>
+        <li>Driver application details you choose to provide: your name, phone number, position and years of experience</li>
         <li>Technical data like browser type and IP address (via cookies or analytics)</li>
       </ul>
       <Note>Our online forms never ask for your Social Security number, driver’s license number or bank details. Please don’t include them in a message.</Note>

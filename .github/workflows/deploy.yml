@@ -1,3 +1,5 @@
+# Builds the Next.js site and publishes it to GitHub Pages on every push to main.
+# One-time setup: repo → Settings → Pages → Source: "GitHub Actions".
 name: Deploy to GitHub Pages
 
 on:
@@ -31,6 +33,7 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+          # Repo → Settings → Secrets and variables → Actions → Variables
           NEXT_PUBLIC_FORM_ENDPOINT: ${{ vars.NEXT_PUBLIC_FORM_ENDPOINT }}
 
       - uses: actions/upload-pages-artifact@v3

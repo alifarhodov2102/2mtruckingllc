@@ -1,71 +1,45 @@
 import type { Metadata } from "next";
-import { ArrowRight, Clock, Mail, MapPin, Phone } from "lucide-react";
+import Link from "next/link";
 import { site } from "@/lib/site";
-import { ButtonLink } from "@/components/ui/primitives";
-import { Reveal } from "@/components/ui/Reveal";
-import { PageHero } from "@/components/sections/Sections";
 import { ContactForm } from "@/components/forms/ContactForm";
+import { PageHead } from "@/components/sections/blocks";
 
 export const metadata: Metadata = {
   title: "Contact Us",
-  description: "Contact 2M Trucking LLC in Dayton, Ohio. Call (234) 446-0822 — dispatch available 24/7 — or send us a message for a freight quote.",
+  description: "Call 2M Trucking LLC at (234) 446-0822 — dispatch answers 24/7 — or send us your load for a quote.",
   alternates: { canonical: "/contact/" },
 };
 
-const cards = [
-  { Icon: Phone, title: "Call us", body: <a href={`tel:${site.phoneTel}`} className="hover:text-brand">{site.phone}</a> },
-  { Icon: Mail, title: "Email", body: <><a href={`mailto:${site.emailDispatch}`} className="hover:text-brand">{site.emailDispatch}</a><br /><a href={`mailto:${site.emailMain}`} className="hover:text-brand">{site.emailMain}</a></> },
-  { Icon: MapPin, title: "Office", body: <>{site.address.street}<br />{site.address.city}</> },
-  { Icon: Clock, title: "Dispatch", body: <>Available 24/7<br />365 days a year</> },
-];
-
 export default function ContactPage() {
+  const rows: [string, React.ReactNode][] = [
+    ["Dispatch, 24/7", <a key="p" href={`tel:${site.phoneTel}`} className="hover:underline">{site.phone}</a>],
+    ["Email", <span key="e" className="grid"><a href={`mailto:${site.emailDispatch}`} className="break-all hover:underline">{site.emailDispatch}</a><a href={`mailto:${site.emailMain}`} className="break-all hover:underline">{site.emailMain}</a></span>],
+    ["Office", <span key="o">{site.address.street}<br />{site.address.city}</span>],
+  ];
   return (
     <>
-      <PageHero title="Contact Us" crumb="Contact" image="/img/gallery/together.jpg" text="Questions, quotes or partnerships — our team is here 24/7." />
-      <section className="section-y">
-        <div className="container-x">
-          <div className="mb-10 grid gap-4 sm:grid-cols-2 md:mb-14 xl:grid-cols-4">
-            {cards.map(({ Icon, title, body }, i) => (
-              <Reveal key={title} delay={i * 0.05}>
-                <div className="flex h-full gap-4 rounded-2xl border border-line bg-white p-5.5 xl:flex-col">
-                  <div className="grid size-12 flex-none place-items-center rounded-xl bg-accent text-white"><Icon className="size-5" aria-hidden /></div>
-                  <div>
-                    <h3 className="mb-1 text-lg uppercase">{title}</h3>
-                    <p className="text-[0.98rem] [overflow-wrap:anywhere]">{body}</p>
-                  </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-          <div className="grid gap-6 md:gap-10 lg:grid-cols-[1.15fr_1fr]">
-            <Reveal><ContactForm /></Reveal>
-            <Reveal className="min-h-[360px]">
-              <iframe
-                title="2M Trucking LLC office on Google Maps"
-                src="https://www.google.com/maps?q=333+Leo+St+%23201,+Dayton,+OH+45404&output=embed"
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                allowFullScreen
-                className="size-full min-h-[360px] rounded-[22px] border-0 bg-soft"
-              />
-            </Reveal>
-          </div>
-        </div>
-      </section>
-      <section className="section-y bg-navy-900 text-[#c9d3e6]">
-        <div className="container-x flex flex-wrap items-center justify-between gap-6">
+      <PageHead title="Get a quote" image="/img/gallery/yard-night.jpg" text="Send the lane and the freight, or call dispatch. We answer day and night." />
+      <section className="py-16 md:py-24">
+        <div className="wrap grid gap-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-20">
           <div>
-            <span className="eyebrow">Drivers</span>
-            <h2 className="h-section mb-2 text-white">Looking for a driving job?</h2>
-            <p>Company drivers and owner operators can apply online in about 2 minutes.</p>
+            <h2 className="display mb-8 text-[clamp(30px,4vw,44px)] leading-none">Send your load</h2>
+            <ContactForm />
           </div>
-          <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/apply/?type=company">Company Driver <ArrowRight className="size-[1.1em]" /></ButtonLink>
-            <ButtonLink href="/apply/?type=owner" variant="brand">Owner Operator <ArrowRight className="size-[1.1em]" /></ButtonLink>
-          </div>
+          <aside>
+            <dl className="border-t border-night/15">
+              {rows.map(([k, v]) => (
+                <div key={k} className="border-b border-night/15 py-5">
+                  <dt className="text-[14px] text-steel">{k}</dt>
+                  <dd className="wide mt-1 text-[18px] font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-8 text-steel">Looking to drive? <Link href="/apply/" className="font-semibold text-night underline">Apply here</Link> instead.</p>
+          </aside>
         </div>
       </section>
+      <iframe title="2M Trucking LLC office on Google Maps" src="https://www.google.com/maps?q=333+Leo+St+%23201,+Dayton,+OH+45404&output=embed"
+        loading="lazy" referrerPolicy="no-referrer-when-downgrade" className="block h-[380px] w-full border-0 grayscale" />
     </>
   );
 }

@@ -1,56 +1,68 @@
 import type { Metadata } from "next";
-import { Mail, Phone } from "lucide-react";
+import Image from "next/image";
+import { Phone } from "lucide-react";
 import { site } from "@/lib/site";
-import { CheckList } from "@/components/ui/primitives";
-import { PageHero } from "@/components/sections/Sections";
-import { DriverApplicationForm } from "@/components/forms/DriverApplicationForm";
+import { ApplyForm } from "@/components/forms/ApplyForm";
+import { DriverRoles } from "@/components/sections/blocks";
 
 export const metadata: Metadata = {
   title: "Apply to Drive — Company Drivers & Owner Operators",
-  description: "Apply online to drive with 2M Trucking LLC. Company driver and owner operator positions — 2-minute application, a recruiter calls you back.",
+  description: "Apply to drive with 2M Trucking LLC in under a minute. Company driver and owner operator positions out of Dayton, Ohio.",
   alternates: { canonical: "/apply/" },
 };
 
-const steps = [
-  ["Send the form", "Takes about 2 minutes."],
-  ["We call you", "A recruiter reviews your info and reaches out."],
-  ["Get on the road", "Paperwork, orientation and your first load."],
+const next = [
+  ["You send the form", "Your name and phone number. Takes under a minute."],
+  ["A recruiter calls you", "We talk about lanes, home time and pay."],
+  ["You get on the road", "Paperwork, orientation and your first load."],
 ];
 
 export default function ApplyPage() {
   return (
     <>
-      <PageHero title="Drive With 2M Trucking" crumb="Apply to Drive" image="/img/driver.jpg" text="Company drivers and owner operators — fill out the short form below and a recruiter will call you back." />
-      <section className="section-y bg-soft">
-        <div className="container-x grid items-start gap-6 md:gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div id="apply"><DriverApplicationForm /></div>
-          <aside className="grid gap-4 lg:sticky lg:top-24">
-            <div className="rounded-[22px] bg-navy-900 p-6.5 text-[#c9d3e6]">
-              <h3 className="mb-4 text-2xl text-white uppercase">What happens next</h3>
-              <ol className="grid gap-4.5">
-                {steps.map(([t, d], i) => (
-                  <li key={t} className="relative pl-12">
-                    <span className="absolute top-0 left-0 grid size-8 place-items-center rounded-full bg-accent font-head font-bold text-white">{i + 1}</span>
-                    <strong className="block text-white">{t}</strong>
-                    <span className="text-[0.95rem]">{d}</span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div className="rounded-[22px] border border-line bg-white p-6.5">
-              <h3 className="mb-4 text-2xl uppercase">Have these ready</h3>
-              <CheckList items={["Valid CDL", "DOT medical card", "Recent MVR", "Truck docs (owner operators)"]} />
-            </div>
-            <div className="rounded-[22px] bg-navy-900 p-6.5 text-[#c9d3e6]">
-              <h3 className="mb-4 text-2xl text-white uppercase">Prefer to talk?</h3>
-              <ul className="grid gap-3.5 font-medium">
-                <li><a href={`tel:${site.phoneTel}`} className="flex items-center gap-3 hover:text-white"><Phone className="size-5 text-accent" aria-hidden />{site.phone}</a></li>
-                <li><a href={`mailto:${site.emailDispatch}`} className="flex items-center gap-3 break-all hover:text-white"><Mail className="size-5 flex-none text-accent" aria-hidden />{site.emailDispatch}</a></li>
-              </ul>
-            </div>
-          </aside>
+      <section className="relative isolate overflow-hidden bg-night text-white">
+        <Image src="/img/driver.jpg" alt="" fill priority sizes="100vw" className="-z-20 object-cover opacity-50" />
+        <div className="absolute inset-0 -z-10 bg-linear-to-b from-night/80 to-night lg:bg-linear-to-r lg:from-night lg:via-night/90 lg:to-night/40" />
+        <div className="wrap grid items-start gap-10 py-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:gap-16 lg:py-24">
+          <div>
+            <h1 className="display text-[clamp(44px,7.6vw,92px)] leading-[0.92]">Apply in under a minute</h1>
+            <p className="mt-6 max-w-[46ch] text-[18px] text-white/75 md:text-[20px]">
+              Company drivers and owner operators. No long forms, no documents yet — just tell us how to reach you.
+            </p>
+            <ol className="mt-10 hidden gap-6 lg:grid">
+              {next.map(([t, d], i) => (
+                <li key={t} className="grid grid-cols-[40px_1fr] gap-4">
+                  <span className="display grid size-10 place-items-center rounded-full border border-white/20 text-[17px]">{i + 1}</span>
+                  <span><strong className="wide block text-[17px]">{t}</strong><span className="text-white/65">{d}</span></span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <div className="rounded-[28px] border border-white/10 bg-night-2/90 p-5 backdrop-blur-md sm:p-8">
+            <ApplyForm tone="dark" readUrl />
+            <a href={`tel:${site.phoneTel}`} className="mt-6 flex items-center justify-center gap-2 border-t border-white/10 pt-5 font-semibold text-white/85 hover:text-white">
+              <Phone className="size-5 text-ice" aria-hidden /> Rather talk? {site.phoneShort}
+            </a>
+          </div>
+        </div>
+        <div className="lane text-white/15" aria-hidden />
+      </section>
+
+      <section className="bg-frost py-16 lg:hidden">
+        <div className="wrap">
+          <h2 className="display mb-8 text-[32px] leading-none">What happens next</h2>
+          <ol className="grid gap-6">
+            {next.map(([t, d], i) => (
+              <li key={t} className="grid grid-cols-[40px_1fr] gap-4">
+                <span className="display grid size-10 place-items-center rounded-full bg-night text-[17px] text-white">{i + 1}</span>
+                <span><strong className="wide block text-[17px]">{t}</strong><span className="text-steel">{d}</span></span>
+              </li>
+            ))}
+          </ol>
         </div>
       </section>
+
+      <DriverRoles />
     </>
   );
 }

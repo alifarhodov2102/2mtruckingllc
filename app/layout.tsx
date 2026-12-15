@@ -1,11 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource/barlow/400.css";
-import "@fontsource/barlow/500.css";
-import "@fontsource/barlow/600.css";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/barlow-condensed/700.css";
-import "@fontsource/barlow-condensed/800.css";
-import "@fontsource/barlow-condensed/800-italic.css";
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/archivo/wdth-italic.css";
 import "./globals.css";
 
 import { Header } from "@/components/layout/Header";
@@ -32,7 +27,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a1730",
+  themeColor: "#0b1424",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -60,10 +55,10 @@ const jsonLd = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="pb-[72px] md:pb-0">
+      <body>
         <a
           href="#main"
-          className="fixed top-[-60px] left-3 z-[1000] rounded-lg bg-ink px-4 py-2.5 text-white focus:top-3"
+          className="fixed top-[-60px] left-3 z-[1000] rounded-full bg-ice px-5 py-2.5 font-semibold text-night focus:top-3"
         >
           Skip to content
         </a>
