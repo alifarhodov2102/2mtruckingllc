@@ -84,3 +84,22 @@ Kelmasa: Cloudflare → Worker → **Logs**. Odatda token/chat ID xato yoki bot 
 - Forma maydonlari → **`lib/forms.ts`** + **`components/forms/`**
 
 Eski manzillar (`/about.html` va h.k.) avtomatik yangi manzillarga (`/about/`) yo'naltiriladi.
+
+
+---
+
+## Adding photos & videos (for the 2M Trucking team)
+
+1. Open **https://2mtrucking.com/admin/** on your phone or computer.
+2. Enter the password and tap **Sign in**.
+3. Tap **Add photos or videos** and pick files. They upload and appear on the gallery page right away.
+4. Type a caption under any item if you like. Use the arrows to change the order, **Remove** to take it off the site.
+
+Videos can be up to 95 MB (about 1 minute in 1080p). If a video is bigger, trim it or record in 1080p.
+iPhone tip: Settings → Camera → Formats → **Most Compatible**, so videos play in every browser.
+
+### One-time setup (developer)
+Cloudflare → **R2** → create bucket `2m-media`.
+Worker `2m-forms` → **Settings → Bindings → Add → R2 bucket**: variable `MEDIA`, bucket `2m-media`.
+Worker → **Settings → Variables and Secrets**: Secret `ADMIN_PASSWORD` = the password for /admin.
+Paste the new `worker/worker.js` into the Worker and **Deploy**.

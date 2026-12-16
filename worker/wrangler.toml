@@ -1,10 +1,15 @@
-# Cloudflare Worker: website forms → Telegram, and Instagram posts for the gallery
+# Cloudflare Worker: website forms → Telegram + photo/video uploads for the gallery
 # Deploy:  npx wrangler deploy
 # Secrets: npx wrangler secret put TELEGRAM_BOT_TOKEN
 #          npx wrangler secret put TELEGRAM_CHAT_ID
+#          npx wrangler secret put ADMIN_PASSWORD
 name = "2m-forms"
 main = "index.ts"
 compatibility_date = "2026-12-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://2mtrucking.com,https://www.2mtrucking.com"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "2m-media"

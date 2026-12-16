@@ -1,10 +1,19 @@
 "use client";
 
 import clsx from "clsx";
-import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Play, X } from "lucide-react";
-import { gallery, type GalleryItem } from "@/lib/site";
+import { gallery } from "@/lib/site";
+import { fetchMedia, fileUrl, type MediaItem } from "@/lib/media";
+
+type Item = {
+  key: string;
+  type: "photo" | "video";
+  src: string;        // full photo or video file
+  thumb?: string;     // photo shown in the grid (videos show their first frame)
+  title: string;
+  caption?: string;
+};
 
 const filters = [
   { key: "all", label: "Everything" },
@@ -12,11 +21,41 @@ const filters = [
   { key: "video", label: "Videos" },
 ] as const;
 
+// Built-in photos that ship with the site
+const builtIn: Item[] = gallery.map((g) => ({
+  key: g.src,
+  type: g.type,
+  src: g.src,
+  thumb: `/img/gallery/${g.thumb}.jpg`,
+  title: g.title,
+  caption: g.caption,
+}));
+
+const fromUpload = (m: MediaItem): Item => ({
+  key: m.id,
+  type: m.type,
+  src: fileUrl(m),
+  thumb: m.type === "photo" ? fileUrl(m) : undefined,
+  title: m.title,
+});
+
 export function Gallery() {
   const [filter, setFilter] = useState<(typeof filters)[number]["key"]>("all");
-  const [active, setActive] = useState<GalleryItem | null>(null);
+  const [uploaded, setUploaded] = useState<Item[]>([]);
+  const [active, setActive] = useState<Item | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const items = gallery.filter((g) => filter === "all" || g.type === filter);
+
+  // Photos & videos the team uploaded at /admin/ — newest first, before the built-in ones
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetchMedia(ctrl.signal).then((m) => setUploaded(m.map(fromUpload))).catch(() => {});
+    return () => ctrl.abort();
+  }, []);
+
+  const items = useMemo(
+    () => [...uploaded, ...builtIn].filter((g) => filter === "all" || g.type === filter),
+    [uploaded, filter],
+  );
 
   useEffect(() => {
     const d = dialog.current;
@@ -38,18 +77,23 @@ export function Gallery() {
 
       <ul className="columns-1 gap-5 sm:columns-2 lg:columns-3">
         {items.map((g) => (
-          <li key={g.src} className="mb-5 break-inside-avoid">
-            <button type="button" onClick={() => setActive(g)} aria-label={`Open ${g.type}: ${g.title}`} className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[22px] text-left">
-              <Image src={`/img/gallery/${g.thumb}.jpg`} alt={g.title} width={1200} height={900} sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw"
-                className="w-full transition-transform duration-500 group-hover:scale-[1.03]" />
+          <li key={g.key} className="mb-5 break-inside-avoid">
+            <button type="button" onClick={() => setActive(g)} aria-label={`Open ${g.type}${g.title ? `: ${g.title}` : ""}`}
+              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-[22px] bg-frost text-left">
+              {g.thumb ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={g.thumb} alt={g.title} loading="lazy" className="w-full transition-transform duration-500 group-hover:scale-[1.03]" />
+              ) : (
+                <video src={`${g.src}#t=0.5`} preload="metadata" muted playsInline className="pointer-events-none w-full" />
+              )}
               {g.type === "video" && (
                 <span className="absolute top-4 left-4 grid size-12 place-items-center rounded-full bg-ice text-night">
                   <Play className="ml-0.5 size-5 fill-current" aria-hidden />
                 </span>
               )}
             </button>
-            <p className="mt-3 font-semibold">{g.title}</p>
-            <p className="text-[15px] text-steel">{g.caption}</p>
+            {g.title && <p className="mt-3 font-semibold">{g.title}</p>}
+            {g.caption && <p className="text-[15px] text-steel">{g.caption}</p>}
           </li>
         ))}
       </ul>
@@ -67,7 +111,12 @@ export function Gallery() {
               // eslint-disable-next-line @next/next/no-img-element
               <img src={active.src} alt={active.title} className="max-h-[78vh] w-full rounded-[18px] object-contain" />
             )}
-            <p className="mt-4 text-white"><strong>{active.title}.</strong> <span className="text-white/70">{active.caption}</span></p>
+            {(active.title || active.caption) && (
+              <p className="mt-4 text-white">
+                {active.title && <strong>{active.title}. </strong>}
+                {active.caption && <span className="text-white/70">{active.caption}</span>}
+              </p>
+            )}
           </>
         )}
       </dialog>

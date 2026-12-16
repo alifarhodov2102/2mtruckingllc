@@ -10,8 +10,9 @@
  *
  * The bot token never reaches the browser or GitHub.
  *
- * GET /instagram — latest public posts of @2mtruckingllc for the website gallery.
- *   No API, no token: reads Instagram's public profile embed, cached for 1 hour.
+ * Photo & video uploads for the website gallery (optional):
+ *   MEDIA            (R2 bucket binding)  — where uploaded files are stored
+ *   ADMIN_PASSWORD   (secret)             — password for https://2mtrucking.com/admin/
  */
 
 const FORM_NAMES: Record<string, string> = {
@@ -23,56 +24,173 @@ const MAX_FIELDS = 40;
 const MAX_VALUE = 1_000;   // chars per field
 const MIN_FILL_MS = 2_500; // faster than this = bot
 
+interface R2Object {
+  key: string;
+  size: number;
+  httpEtag: string;
+  httpMetadata?: { contentType?: string };
+}
+interface R2ObjectBody extends R2Object {
+  body: ReadableStream;
+  json<T>(): Promise<T>;
+}
+interface R2Bucket {
+  get(key: string, opts?: { range?: { offset: number; length?: number } }): Promise<R2ObjectBody | null>;
+  head(key: string): Promise<R2Object | null>;
+  put(key: string, value: ReadableStream | string, opts?: { httpMetadata?: { contentType?: string; cacheControl?: string } }): Promise<R2Object>;
+  delete(key: string | string[]): Promise<void>;
+}
+
 export interface Env {
   TELEGRAM_BOT_TOKEN: string;
   TELEGRAM_CHAT_ID: string;
   ALLOWED_ORIGINS?: string;
-  INSTAGRAM_USER?: string; // default: 2mtruckingllc
+  ADMIN_PASSWORD?: string; // password for /admin on the website
+  MEDIA?: R2Bucket;        // R2 bucket binding for uploaded photos & videos
 }
 
-/* ------------------------------------------------------------------ Instagram (no API) */
-const IG_CACHE_SECONDS = 3600;
+/* ------------------------------------------------------------------ Media library (R2) */
+type MediaItem = {
+  id: string;
+  type: "photo" | "video";
+  key: string;
+  url: string; // path on this Worker
+  title: string;
+  size: number;
+  date: string;
+  w?: number;
+  h?: number;
+};
 
-type IgPost = { code: string; type: "video" | "photo"; image: string };
+const INDEX_KEY = "index.json";
+const MAX_UPLOAD = 95 * 1024 * 1024; // Cloudflare free plan accepts request bodies up to 100 MB
+const TYPES: Record<string, { ext: string; kind: "photo" | "video" }> = {
+  "image/jpeg": { ext: "jpg", kind: "photo" },
+  "image/png": { ext: "png", kind: "photo" },
+  "image/webp": { ext: "webp", kind: "photo" },
+  "video/mp4": { ext: "mp4", kind: "video" },
+  "video/quicktime": { ext: "mov", kind: "video" },
+  "video/webm": { ext: "webm", kind: "video" },
+};
 
-async function instagramFeed(env: Env): Promise<{ status: number; body: unknown }> {
-  const user = env.INSTAGRAM_USER || "2mtruckingllc";
-  const res = await fetch(`https://www.instagram.com/${user}/embed/`, {
-    headers: {
-      "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      "Accept-Language": "en-US,en;q=0.9",
-      "Sec-Fetch-Dest": "iframe",
-      "Sec-Fetch-Mode": "navigate",
-      "Sec-Fetch-Site": "cross-site",
-    },
-  });
-  if (!res.ok) return { status: 502, body: { ok: false, error: `Instagram ${res.status}` } };
-  const posts = parseEmbed(await res.text());
-  if (!posts.length) return { status: 502, body: { ok: false, error: "No posts found" } };
-  return { status: 200, body: { ok: true, user, posts } };
+async function readIndex(env: Env): Promise<MediaItem[]> {
+  const obj = await env.MEDIA!.get(INDEX_KEY);
+  return obj ? ((await obj.json<MediaItem[]>()) ?? []) : [];
+}
+async function writeIndex(env: Env, items: MediaItem[]) {
+  await env.MEDIA!.put(INDEX_KEY, JSON.stringify(items), { httpMetadata: { contentType: "application/json" } });
 }
 
-/** The embed page carries the posts as escaped JSON ("graphql_media"). Pull out code, type, image. */
-export function parseEmbed(html: string): IgPost[] {
-  const at = html.indexOf("graphql_media");
-  if (at < 0) return [];
-  const text = html.slice(at, at + 400_000);
-  // keys and values are wrapped in a varying number of backslashes — allow any
-  const q = String.raw`\\*"`;
-  const re = new RegExp(
-    `${q}shortcode${q}:${q}([A-Za-z0-9_-]+)${q},${q}is_video${q}:(true|false)[\\s\\S]*?${q}display_url${q}:${q}(.*?)${q}`,
-    "g",
-  );
-  const clean = (u: string) =>
-    u.replace(/\\+\//g, "/").replace(/\\+u([0-9a-fA-F]{4})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16))).replace(/\\/g, "");
-  const out: IgPost[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) && out.length < 12) {
-    const code = m[1];
-    if (!out.some((p) => p.code === code)) out.push({ code, type: m[2] === "true" ? "video" : "photo", image: clean(m[3]) });
+function isAdmin(request: Request, env: Env): boolean {
+  const pw = env.ADMIN_PASSWORD || "";
+  const got = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!pw || got.length !== pw.length) return false;
+  let diff = 0;
+  for (let i = 0; i < pw.length; i++) diff |= pw.charCodeAt(i) ^ got.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Stream a stored file, with Range support so videos can seek. */
+async function serveFile(request: Request, env: Env, key: string, cors: Record<string, string>): Promise<Response> {
+  const head = await env.MEDIA!.head(key);
+  if (!head) return new Response("Not found", { status: 404, headers: cors });
+  const headers: Record<string, string> = {
+    ...cors,
+    "Content-Type": head.httpMetadata?.contentType || "application/octet-stream",
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Accept-Ranges": "bytes",
+    ETag: head.httpEtag,
+  };
+  const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("Range") || "");
+  if (range && (range[1] || range[2])) {
+    let start = range[1] ? Number(range[1]) : Math.max(0, head.size - Number(range[2]));
+    let end = range[1] && range[2] ? Number(range[2]) : head.size - 1;
+    end = Math.min(end, head.size - 1);
+    if (start > end) return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${head.size}` } });
+    const part = await env.MEDIA!.get(key, { range: { offset: start, length: end - start + 1 } });
+    if (!part) return new Response("Not found", { status: 404, headers: cors });
+    return new Response(request.method === "HEAD" ? null : part.body, {
+      status: 206,
+      headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${head.size}`, "Content-Length": String(end - start + 1) },
+    });
   }
-  return out;
+  const full = request.method === "HEAD" ? null : await env.MEDIA!.get(key);
+  return new Response(full ? full.body : null, { headers: { ...headers, "Content-Length": String(head.size) } });
+}
+
+async function handleMedia(request: Request, env: Env, path: string, cors: Record<string, string>): Promise<Response | null> {
+  const json = (status: number, data: unknown, extra: Record<string, string> = {}) =>
+    new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json", ...extra } });
+
+  if (!path.startsWith("/media") && !path.startsWith("/admin")) return null;
+  if (!env.MEDIA) return json(503, { ok: false, error: "Media storage is not connected" });
+
+  // Public: list + files
+  if ((request.method === "GET" || request.method === "HEAD") && path === "/media") {
+    return json(200, { ok: true, items: await readIndex(env) }, { "Cache-Control": "public, max-age=30" });
+  }
+  if ((request.method === "GET" || request.method === "HEAD") && path.startsWith("/media/file/")) {
+    return serveFile(request, env, decodeURIComponent(path.slice("/media/file/".length)), cors);
+  }
+
+  // Admin: everything below needs the password
+  if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
+  if (!isAdmin(request, env)) {
+    await new Promise((r) => setTimeout(r, 800)); // slow down password guessing
+    return json(401, { ok: false, error: "Wrong password" });
+  }
+
+  if (path === "/admin/login") return json(200, { ok: true });
+
+  if (path === "/admin/upload") {
+    const url = new URL(request.url);
+    const type = (request.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    const size = Number(request.headers.get("Content-Length") || 0);
+    const t = TYPES[type];
+    if (!t) return json(415, { ok: false, error: "Only JPG, PNG, WEBP photos and MP4, MOV, WEBM videos" });
+    if (!size || size > MAX_UPLOAD) return json(413, { ok: false, error: "File is larger than 95 MB" });
+    if (!request.body) return json(400, { ok: false, error: "Empty file" });
+
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    const key = `uploads/${id}.${t.ext}`;
+    await env.MEDIA.put(key, request.body, { httpMetadata: { contentType: type, cacheControl: "public, max-age=31536000, immutable" } });
+    const item: MediaItem = {
+      id,
+      type: t.kind,
+      key,
+      url: `/media/file/${key}`,
+      title: (url.searchParams.get("title") || "").trim().slice(0, 120),
+      size,
+      date: new Date().toISOString(),
+      w: Number(url.searchParams.get("w")) || undefined,
+      h: Number(url.searchParams.get("h")) || undefined,
+    };
+    const items = await readIndex(env);
+    items.unshift(item);
+    await writeIndex(env, items);
+    return json(200, { ok: true, item });
+  }
+
+  if (path === "/admin/update" || path === "/admin/delete" || path === "/admin/reorder") {
+    const body = (await request.json().catch(() => ({}))) as { id?: string; title?: string; ids?: string[] };
+    let items = await readIndex(env);
+    if (path === "/admin/reorder" && Array.isArray(body.ids)) {
+      const pos = new Map(body.ids.map((id, i) => [id, i]));
+      items.sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9));
+    } else {
+      const item = items.find((i) => i.id === body.id);
+      if (!item) return json(404, { ok: false, error: "Not found" });
+      if (path === "/admin/update") item.title = String(body.title ?? "").trim().slice(0, 120);
+      if (path === "/admin/delete") {
+        await env.MEDIA.delete(item.key);
+        items = items.filter((i) => i.id !== item.id);
+      }
+    }
+    await writeIndex(env, items);
+    return json(200, { ok: true, items });
+  }
+
+  return json(404, { ok: false, error: "Not found" });
 }
 
 type Payload = {
@@ -92,7 +210,8 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": originOk && origin ? origin : allowed[0] || "*",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, Range",
+      "Access-Control-Expose-Headers": "Content-Range, Content-Length, Accept-Ranges",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
     };
@@ -101,24 +220,10 @@ export default {
 
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
 
-    // ---- GET /instagram — latest posts for the website gallery (cached at the edge)
-    const path = new URL(request.url).pathname.replace(/\/+$/, "");
-    if (request.method === "GET" && path === "/instagram") {
-      const cache = (globalThis as unknown as { caches?: { default: Cache } }).caches?.default;
-      const key = new Request(new URL("/instagram", request.url).toString());
-      let cached = cache ? await cache.match(key) : undefined;
-      if (!cached) {
-        const { status, body } = await instagramFeed(env);
-        cached = new Response(JSON.stringify(body), {
-          status,
-          headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${status === 200 ? IG_CACHE_SECONDS : 60}` },
-        });
-        if (cache && status === 200) await cache.put(key, cached.clone());
-      }
-      const out = new Response(cached.body, cached);
-      for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
-      return out;
-    }
+    // ---- media library (/media, /media/file/…, /admin/…)
+    const path = new URL(request.url).pathname.replace(/\/+$/, "") || "/";
+    const media = await handleMedia(request, env, path, cors);
+    if (media) return media;
 
     if (request.method !== "POST") return json(405, { ok: false, error: "Method not allowed" });
     if (!originOk) return json(403, { ok: false, error: "Origin not allowed" });

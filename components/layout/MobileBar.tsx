@@ -18,6 +18,7 @@ export function MobileBar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
   const onApply = pathname.startsWith("/apply");
+  if (pathname.startsWith("/admin")) return null;
 
   return (
     <div className={clsx(
