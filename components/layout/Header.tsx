@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Menu, Phone, X } from "lucide-react";
 import { nav, site } from "@/lib/site";
 import { Logo } from "./Logo";
+import { InstagramIcon } from "@/components/ui/InstagramIcon";
 
 export function Header() {
   const pathname = usePathname();
@@ -70,6 +71,7 @@ export function Header() {
           ))}
         </ul>
         <a href={`tel:${site.phoneTel}`} className="btn btn-line-light mt-8 w-full"><Phone className="size-5" aria-hidden /> Call {site.phoneShort}</a>
+        <a href={site.instagram.url} target="_blank" rel="noopener noreferrer" className="btn btn-line-light mt-3 w-full"><InstagramIcon className="size-5" /> @{site.instagram.handle}</a>
         <p className="mt-6 text-[15px] text-mist">Dispatch answers 24/7.</p>
       </div>
     </header>

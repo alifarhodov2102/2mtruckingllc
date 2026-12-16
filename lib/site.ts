@@ -15,6 +15,7 @@ export const site = {
   founded: 2022,
   // Set in GitHub → Settings → Secrets and variables → Actions → Variables
   formEndpoint: process.env.NEXT_PUBLIC_FORM_ENDPOINT ?? "",
+  instagram: { handle: "2mtruckingllc", url: "https://www.instagram.com/2mtruckingllc/" },
 } as const;
 
 export const nav = [

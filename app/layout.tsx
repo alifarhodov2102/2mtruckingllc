@@ -50,6 +50,7 @@ const jsonLd = {
     addressCountry: "US",
   },
   foundingDate: String(site.founded),
+  sameAs: [site.instagram.url],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

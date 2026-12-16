@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { nav, site } from "@/lib/site";
 import { Logo } from "./Logo";
+import { InstagramIcon } from "@/components/ui/InstagramIcon";
 
 export function Footer() {
   return (
@@ -28,6 +29,11 @@ export function Footer() {
             <li><a href={`mailto:${site.emailDispatch}`} className="break-all hover:text-white">{site.emailDispatch}</a></li>
             <li><a href={`mailto:${site.emailMain}`} className="break-all hover:text-white">{site.emailMain}</a></li>
             <li className="pt-2">{site.address.street}<br />{site.address.city}</li>
+            <li className="pt-2">
+              <a href={site.instagram.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-white hover:text-ice">
+                <InstagramIcon className="size-5" /> @{site.instagram.handle}
+              </a>
+            </li>
           </ul>
         </div>
       </div>
