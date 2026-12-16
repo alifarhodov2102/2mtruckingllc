@@ -10,6 +10,9 @@
  *   ALLOWED_ORIGINS     (text)    — https://2mtrucking.com,https://www.2mtrucking.com
  *
  * The bot token never reaches the browser or GitHub.
+ *
+ * GET /instagram — latest public posts of @2mtruckingllc for the website gallery.
+ *   No API, no token: reads Instagram's public profile embed, cached for 1 hour.
  */
 const FORM_NAMES = {
     driver_application: "🚛 NEW DRIVER APPLICATION",
@@ -19,6 +22,46 @@ const MAX_BODY = 12_000; // bytes
 const MAX_FIELDS = 40;
 const MAX_VALUE = 1_000; // chars per field
 const MIN_FILL_MS = 2_500; // faster than this = bot
+/* ------------------------------------------------------------------ Instagram (no API) */
+const IG_CACHE_SECONDS = 3600;
+async function instagramFeed(env) {
+    const user = env.INSTAGRAM_USER || "2mtruckingllc";
+    const res = await fetch(`https://www.instagram.com/${user}/embed/`, {
+        headers: {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Sec-Fetch-Dest": "iframe",
+            "Sec-Fetch-Mode": "navigate",
+            "Sec-Fetch-Site": "cross-site",
+        },
+    });
+    if (!res.ok)
+        return { status: 502, body: { ok: false, error: `Instagram ${res.status}` } };
+    const posts = parseEmbed(await res.text());
+    if (!posts.length)
+        return { status: 502, body: { ok: false, error: "No posts found" } };
+    return { status: 200, body: { ok: true, user, posts } };
+}
+/** The embed page carries the posts as escaped JSON ("graphql_media"). Pull out code, type, image. */
+export function parseEmbed(html) {
+    const at = html.indexOf("graphql_media");
+    if (at < 0)
+        return [];
+    const text = html.slice(at, at + 400_000);
+    // keys and values are wrapped in a varying number of backslashes — allow any
+    const q = String.raw `\\*"`;
+    const re = new RegExp(`${q}shortcode${q}:${q}([A-Za-z0-9_-]+)${q},${q}is_video${q}:(true|false)[\\s\\S]*?${q}display_url${q}:${q}(.*?)${q}`, "g");
+    const clean = (u) => u.replace(/\\+\//g, "/").replace(/\\+u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\/g, "");
+    const out = [];
+    let m;
+    while ((m = re.exec(text)) && out.length < 12) {
+        const code = m[1];
+        if (!out.some((p) => p.code === code))
+            out.push({ code, type: m[2] === "true" ? "video" : "photo", image: clean(m[3]) });
+    }
+    return out;
+}
 export default {
     async fetch(request, env) {
         const origin = request.headers.get("Origin") || "";
@@ -27,7 +70,7 @@ export default {
         const originOk = allowed.length === 0 || allowed.includes(origin);
         const cors = {
             "Access-Control-Allow-Origin": originOk && origin ? origin : allowed[0] || "*",
-            "Access-Control-Allow-Methods": "POST, OPTIONS",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type",
             "Access-Control-Max-Age": "86400",
             Vary: "Origin",
@@ -35,6 +78,26 @@ export default {
         const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { ...cors, "Content-Type": "application/json" } });
         if (request.method === "OPTIONS")
             return new Response(null, { status: 204, headers: cors });
+        // ---- GET /instagram — latest posts for the website gallery (cached at the edge)
+        const path = new URL(request.url).pathname.replace(/\/+$/, "");
+        if (request.method === "GET" && path === "/instagram") {
+            const cache = globalThis.caches?.default;
+            const key = new Request(new URL("/instagram", request.url).toString());
+            let cached = cache ? await cache.match(key) : undefined;
+            if (!cached) {
+                const { status, body } = await instagramFeed(env);
+                cached = new Response(JSON.stringify(body), {
+                    status,
+                    headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${status === 200 ? IG_CACHE_SECONDS : 60}` },
+                });
+                if (cache && status === 200)
+                    await cache.put(key, cached.clone());
+            }
+            const out = new Response(cached.body, cached);
+            for (const [k, v] of Object.entries(cors))
+                out.headers.set(k, v);
+            return out;
+        }
         if (request.method !== "POST")
             return json(405, { ok: false, error: "Method not allowed" });
         if (!originOk)
